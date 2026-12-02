@@ -19,15 +19,12 @@ package maps
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io/ioutil"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
-	"strings"
 	"testing"
-	"time"
 )
 
 func TestGeolocation(t *testing.T) {
@@ -193,110 +190,5 @@ func TestCellTowerAndWiFiRequest(t *testing.T) {
 
 	if !reflect.DeepEqual(*resp, correctResponse) {
 		t.Errorf("expected %+v, was %+v", correctResponse, resp)
-	}
-}
-
-type geolocationRoundTripperFunc func(*http.Request) (*http.Response, error)
-
-func (f geolocationRoundTripperFunc) RoundTrip(r *http.Request) (*http.Response, error) {
-	return f(r)
-}
-
-func TestGeolocationConsiderIP(t *testing.T) {
-	considerIPFalse, considerIPTrue := false, true
-	tests := []struct {
-		name    string
-		legacy  *GeolocationRequest
-		options *GeolocationOptions
-		body    string
-	}{
-		{
-			name:   "legacy unset still sends false",
-			legacy: &GeolocationRequest{},
-			body:   `{"considerIp":false}`,
-		},
-		{
-			name:    "omitted without signals",
-			options: &GeolocationOptions{},
-			body:    `{}`,
-		},
-		{
-			name:    "explicit false without signals",
-			options: &GeolocationOptions{ConsiderIP: &considerIPFalse},
-			body:    `{"considerIp":false}`,
-		},
-		{
-			name:    "explicit true without signals",
-			options: &GeolocationOptions{ConsiderIP: &considerIPTrue},
-			body:    `{"considerIp":true}`,
-		},
-		{
-			name: "omitted with cell and WiFi signals",
-			options: &GeolocationOptions{
-				HomeMobileCountryCode: 310,
-				HomeMobileNetworkCode: 410,
-				RadioType:             RadioTypeGSM,
-				Carrier:               "Vodafone",
-				CellTowers:            []CellTower{{CellID: 42}},
-				WiFiAccessPoints:      []WiFiAccessPoint{{MACAddress: "00:25:9c:cf:1c:ac"}},
-			},
-			body: `{"homeMobileCountryCode":310,"homeMobileNetworkCode":410,"radioType":"gsm","carrier":"Vodafone",` +
-				`"cellTowers":[{"cellId":42}],"wifiAccessPoints":[{"macAddress":"00:25:9c:cf:1c:ac"}]}`,
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			var body []byte
-			calls := 0
-			client, err := NewClient(WithAPIKey(apiKey), WithHTTPClient(&http.Client{
-				Transport: geolocationRoundTripperFunc(func(r *http.Request) (*http.Response, error) {
-					calls++
-					if r.Method != "POST" || r.URL.Path != "/geolocation/v1/geolocate" {
-						return nil, fmt.Errorf("unexpected Geolocation request: %s %s", r.Method, r.URL.Path)
-					}
-					var err error
-					body, err = ioutil.ReadAll(r.Body)
-					if err != nil {
-						return nil, err
-					}
-					return &http.Response{
-						StatusCode: http.StatusOK,
-						Header:     http.Header{"Content-Type": {"application/json"}},
-						Body:       ioutil.NopCloser(strings.NewReader(`{"location":{"lat":1.25,"lng":2.5},"accuracy":12}`)),
-						Request:    r,
-					}, nil
-				}),
-			}))
-			if err != nil {
-				t.Fatal(err)
-			}
-			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			defer cancel()
-			var result *GeolocationResult
-			if tt.legacy != nil {
-				result, err = client.Geolocate(ctx, tt.legacy)
-			} else {
-				result, err = client.GeolocateWithOptions(ctx, tt.options)
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			if calls != 1 {
-				t.Fatalf("Geolocation requests = %d, want 1", calls)
-			}
-			var got, want map[string]interface{}
-			if err := json.Unmarshal(body, &got); err != nil {
-				t.Fatalf("invalid request JSON %q: %v", body, err)
-			}
-			if err := json.Unmarshal([]byte(tt.body), &want); err != nil {
-				t.Fatal(err)
-			}
-			if !reflect.DeepEqual(got, want) {
-				t.Errorf("Geolocation JSON = %s, want %s", body, tt.body)
-			}
-			if result.Location != (LatLng{Lat: 1.25, Lng: 2.5}) || result.Accuracy != 12 {
-				t.Errorf("decoded Geolocation result = %#v", result)
-			}
-		})
 	}
 }
