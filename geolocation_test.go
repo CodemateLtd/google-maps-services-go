@@ -233,10 +233,15 @@ func TestGeolocationConsiderIP(t *testing.T) {
 		{
 			name: "omitted with cell and WiFi signals",
 			options: &GeolocationOptions{
-				CellTowers:       []CellTower{{CellID: 42}},
-				WiFiAccessPoints: []WiFiAccessPoint{{MACAddress: "00:25:9c:cf:1c:ac"}},
+				HomeMobileCountryCode: 310,
+				HomeMobileNetworkCode: 410,
+				RadioType:             RadioTypeGSM,
+				Carrier:               "Vodafone",
+				CellTowers:            []CellTower{{CellID: 42}},
+				WiFiAccessPoints:      []WiFiAccessPoint{{MACAddress: "00:25:9c:cf:1c:ac"}},
 			},
-			body: `{"cellTowers":[{"cellId":42}],"wifiAccessPoints":[{"macAddress":"00:25:9c:cf:1c:ac"}]}`,
+			body: `{"homeMobileCountryCode":310,"homeMobileNetworkCode":410,"radioType":"gsm","carrier":"Vodafone",` +
+				`"cellTowers":[{"cellId":42}],"wifiAccessPoints":[{"macAddress":"00:25:9c:cf:1c:ac"}]}`,
 		},
 	}
 	for _, tt := range tests {

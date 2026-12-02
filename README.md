@@ -136,22 +136,6 @@ func main() {
 }
 ```
 
-### Geolocation IP fallback
-
-Use `GeolocateWithOptions` with `GeolocationOptions` for new requests. Leave
-`ConsiderIP` nil to use the service's default (IP fallback enabled). To override
-the default, pass a pointer to a boolean:
-
-```go
-considerIP := false
-request := &maps.GeolocationOptions{ConsiderIP: &considerIP}
-result, err := c.GeolocateWithOptions(ctx, request)
-```
-
-`Geolocate` still sends the deprecated `GeolocationRequest.ConsiderIP` field
-as a `bool`, including `false` when unset. To keep IP fallback disabled when
-switching to `GeolocateWithOptions`, pass a pointer to `false`.
-
 ## Features
 
 ### Rate limiting
