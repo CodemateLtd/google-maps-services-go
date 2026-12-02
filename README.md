@@ -138,21 +138,19 @@ func main() {
 
 ### Geolocation IP fallback
 
-`GeolocationRequest.ConsiderIP` is an optional `*bool`, replacing the previous
-`bool` field. Leave it nil to omit `considerIp` and preserve the API's default of
-true. A pointer to false disables IP fallback; a pointer to true explicitly
-enables it.
-
-Migrate existing boolean assignments by taking the address of a variable:
+Use `GeolocateWithOptions` with `GeolocationOptions` for new requests. Leave
+`ConsiderIP` nil to use the service's default (IP fallback enabled). To override
+the default, pass a pointer to a boolean:
 
 ```go
 considerIP := false
-request := &maps.GeolocationRequest{ConsiderIP: &considerIP}
+request := &maps.GeolocationOptions{ConsiderIP: &considerIP}
+result, err := c.GeolocateWithOptions(ctx, request)
 ```
 
-This is a breaking source change. The zero-value request now permits IP fallback
-when WiFi/cell signals are missing or insufficient; previously it always sent
-`considerIp:false`. Set an explicit false pointer to retain that previous behavior.
+`Geolocate` still sends the deprecated `GeolocationRequest.ConsiderIP` field
+as a `bool`, including `false` when unset. To keep IP fallback disabled when
+switching to `GeolocateWithOptions`, pass a pointer to `false`.
 
 ## Features
 

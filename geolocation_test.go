@@ -125,6 +125,7 @@ func TestCellTowerAndWiFiRequest(t *testing.T) {
 			failResponse("failed to read body", w, r)
 			return
 		}
+		body := string(b)
 		expected := `{"homeMobileCountryCode":310,` +
 			`"homeMobileNetworkCode":410,` +
 			`"radioType":"gsm",` +
@@ -139,17 +140,8 @@ func TestCellTowerAndWiFiRequest(t *testing.T) {
 			`"wifiAccessPoints":[{"macAddress":"00:25:9c:cf:1c:ac",` +
 			`"signalStrength":-43,` +
 			`"channel":11}]}`
-		var body, want map[string]interface{}
-		if err := json.Unmarshal(b, &body); err != nil {
+		if body != expected {
 			failResponse("failed to parse body", w, r)
-			return
-		}
-		if err := json.Unmarshal([]byte(expected), &want); err != nil {
-			failResponse("invalid expected request", w, r)
-			return
-		}
-		if !reflect.DeepEqual(body, want) {
-			failResponse("unexpected request fields", w, r)
 			return
 		}
 
@@ -162,13 +154,12 @@ func TestCellTowerAndWiFiRequest(t *testing.T) {
 
 	defer server.s.Close()
 	c, _ := NewClient(WithAPIKey(apiKey), WithBaseURL(server.s.URL))
-	considerIP := true
 	r := &GeolocationRequest{
 		HomeMobileCountryCode: 310,
 		HomeMobileNetworkCode: 410,
 		RadioType:             RadioTypeGSM,
 		Carrier:               "Vodafone",
-		ConsiderIP:            &considerIP,
+		ConsiderIP:            true,
 		CellTowers: []CellTower{{
 			CellID:            42,
 			LocationAreaCode:  415,
@@ -215,14 +206,38 @@ func TestGeolocationConsiderIP(t *testing.T) {
 	considerIPFalse, considerIPTrue := false, true
 	tests := []struct {
 		name    string
-		request GeolocationRequest
+		legacy  *GeolocationRequest
+		options *GeolocationOptions
 		body    string
 	}{
-		{"omitted without signals", GeolocationRequest{}, `{}`},
-		{"explicit false without signals", GeolocationRequest{ConsiderIP: &considerIPFalse}, `{"considerIp":false}`},
-		{"explicit true without signals", GeolocationRequest{ConsiderIP: &considerIPTrue}, `{"considerIp":true}`},
-		{"omitted with one cell", GeolocationRequest{CellTowers: []CellTower{{CellID: 42}}}, `{"cellTowers":[{"cellId":42}]}`},
-		{"omitted with one access point", GeolocationRequest{WiFiAccessPoints: []WiFiAccessPoint{{MACAddress: "00:25:9c:cf:1c:ac"}}}, `{"wifiAccessPoints":[{"macAddress":"00:25:9c:cf:1c:ac"}]}`},
+		{
+			name:   "legacy unset still sends false",
+			legacy: &GeolocationRequest{},
+			body:   `{"considerIp":false}`,
+		},
+		{
+			name:    "omitted without signals",
+			options: &GeolocationOptions{},
+			body:    `{}`,
+		},
+		{
+			name:    "explicit false without signals",
+			options: &GeolocationOptions{ConsiderIP: &considerIPFalse},
+			body:    `{"considerIp":false}`,
+		},
+		{
+			name:    "explicit true without signals",
+			options: &GeolocationOptions{ConsiderIP: &considerIPTrue},
+			body:    `{"considerIp":true}`,
+		},
+		{
+			name: "omitted with cell and WiFi signals",
+			options: &GeolocationOptions{
+				CellTowers:       []CellTower{{CellID: 42}},
+				WiFiAccessPoints: []WiFiAccessPoint{{MACAddress: "00:25:9c:cf:1c:ac"}},
+			},
+			body: `{"cellTowers":[{"cellId":42}],"wifiAccessPoints":[{"macAddress":"00:25:9c:cf:1c:ac"}]}`,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -252,7 +267,12 @@ func TestGeolocationConsiderIP(t *testing.T) {
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
-			result, err := client.Geolocate(ctx, &tt.request)
+			var result *GeolocationResult
+			if tt.legacy != nil {
+				result, err = client.Geolocate(ctx, tt.legacy)
+			} else {
+				result, err = client.GeolocateWithOptions(ctx, tt.options)
+			}
 			if err != nil {
 				t.Fatal(err)
 			}

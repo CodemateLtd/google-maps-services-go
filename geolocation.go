@@ -29,8 +29,18 @@ var geolocationAPI = &apiConfig{
 	acceptsSignature: false,
 }
 
-// Geolocate makes a Geolocation API request
+// Geolocate makes a Geolocation API request.
 func (c *Client) Geolocate(ctx context.Context, r *GeolocationRequest) (*GeolocationResult, error) {
+	return c.geolocate(ctx, r)
+}
+
+// GeolocateWithOptions makes a Geolocation API request, using the service's
+// default IP fallback behavior if ConsiderIP is nil.
+func (c *Client) GeolocateWithOptions(ctx context.Context, r *GeolocationOptions) (*GeolocationResult, error) {
+	return c.geolocate(ctx, r)
+}
+
+func (c *Client) geolocate(ctx context.Context, r interface{}) (*GeolocationResult, error) {
 	var response struct {
 		GeolocationResult
 		Error GeolocationError
@@ -93,8 +103,8 @@ type WiFiAccessPoint struct {
 	SignalToNoiseRatio float64 `json:"signalToNoiseRatio,omitempty"`
 }
 
-// GeolocationRequest is the request structure for Geolocation API
-// All fields are optional
+// GeolocationRequest is the request for Geolocate.
+// ConsiderIP is always sent; the other fields can be omitted.
 type GeolocationRequest struct {
 	// HomeMobileCountryCode is the mobile country code (MCC) for the device's home
 	// network.
@@ -107,9 +117,35 @@ type GeolocationRequest struct {
 	RadioType RadioType `json:"radioType,omitempty"`
 	// Carrier is the carrier name
 	Carrier string `json:"carrier,omitempty"`
-	// ConsiderIP controls IP geolocation fallback when WiFi and cell tower
-	// signals are missing or insufficient. Nil omits the field, preserving the
-	// API default of true. A pointer to false disables fallback.
+	// ConsiderIP specifies whether to fall back to IP geolocation if WiFi and
+	// cell tower signals are not available. The zero value disables fallback.
+	//
+	// Deprecated: Use GeolocationOptions.ConsiderIP with GeolocateWithOptions.
+	// To keep IP fallback disabled when migrating, pass a pointer to false.
+	ConsiderIP bool `json:"considerIp"`
+	// CellTowers is an array of CellTower objects.
+	CellTowers []CellTower `json:"cellTowers,omitempty"`
+	// WifiAccessPoints is an array of WifiAccessPoint objects.
+	WiFiAccessPoints []WiFiAccessPoint `json:"wifiAccessPoints,omitempty"`
+}
+
+// GeolocationOptions is the request for GeolocateWithOptions.
+// All fields can be omitted.
+type GeolocationOptions struct {
+	// HomeMobileCountryCode is the mobile country code (MCC) for the device's home
+	// network.
+	HomeMobileCountryCode int `json:"homeMobileCountryCode,omitempty"`
+	// HomeMobileNetworkCode is the mobile network code (MNC) for the device's home
+	// network.
+	HomeMobileNetworkCode int `json:"homeMobileNetworkCode,omitempty"`
+	// RadioType is the mobile radio type, this is optional but should be included if
+	// available
+	RadioType RadioType `json:"radioType,omitempty"`
+	// Carrier is the carrier name
+	Carrier string `json:"carrier,omitempty"`
+	// ConsiderIP specifies whether to fall back to IP geolocation if WiFi and
+	// cell tower signals are not available. Nil uses the API default of true.
+	// A pointer to false disables fallback, and a pointer to true enables it.
 	ConsiderIP *bool `json:"considerIp,omitempty"`
 	// CellTowers is an array of CellTower objects.
 	CellTowers []CellTower `json:"cellTowers,omitempty"`
