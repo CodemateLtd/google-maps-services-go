@@ -108,9 +108,12 @@ type GeolocationRequest struct {
 	RadioType RadioType `json:"radioType,omitempty"`
 	// Carrier is the carrier name
 	Carrier string `json:"carrier,omitempty"`
-	// ConsiderIP specifies whether to fall back to IP geolocation if WiFi and
-	// cell tower signals are not available. If unset, the SDK sends false,
-	// disabling IP fallback. Set it to true to enable fallback.
+	// ConsiderIP controls IP fallback when Wi-Fi and cell tower signals are
+	// insufficient. The SDK sends false if this field is unset. Set it to true
+	// to enable fallback.
+	//
+	// The Geolocation API defaults to true when a request omits considerIp.
+	// The Go SDK always sends considerIp, so that API default doesn't apply.
 	ConsiderIP bool `json:"considerIp"`
 	// CellTowers is an array of CellTower objects.
 	CellTowers []CellTower `json:"cellTowers,omitempty"`
