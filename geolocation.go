@@ -94,7 +94,8 @@ type WiFiAccessPoint struct {
 }
 
 // GeolocationRequest holds the parameters for a Geolocation API request
-// made with Client.Geolocate.
+// made with Client.Geolocate. Every field may be left unset, but an unset
+// ConsiderIP is sent as false, which differs from the API default.
 type GeolocationRequest struct {
 	// HomeMobileCountryCode is the mobile country code (MCC) for the device's home
 	// network.
